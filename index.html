@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mono-4dgs reproduction: stretch clip, preset A</title>
+<meta name="claude:search" content="An independent reproduction of the open-source mono-4dgs pipeline on a local RTX 3090, turning one video of a stretching woman into a 4D gaussian splat. A live 4D viewer lets you play and orbit the splat and switch between our run and the developers' published run, followed by side-by-side comparison videos for every pipeline step. Dark, video-led results page.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23C8FF00'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=r2">
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.178.0/examples/jsm/",
+"@sparkjsdev/spark":"https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@0.1.10/dist/spark.module.js"}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <div class="wrap header-inner">
+    <a class="brand repro-brand" href="#top">mono-4dgs reproduction</a>
+    <nav aria-label="Sections">
+      <a href="#match">Match</a>
+      <a href="#workflow">Steps</a>
+      <a href="#compare">Side by side</a>
+      <a href="#issues">Known issues</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top" aria-label="Live 4D viewer">
+  <div class="run-chips" id="runs" role="group" aria-label="Choose a run" hidden></div>
+  <div class="hero-frame" id="stage">
+    <div class="panes">
+      <figure class="pane"><video id="ref" muted playsinline loop preload="auto" aria-label="Source video, the clock for every pane"></video><figcaption>Source</figcaption></figure>
+      <figure class="pane"><video id="pv-views" muted playsinline loop preload="auto" aria-label="Generated camera views"></video><figcaption>48 views</figcaption></figure>
+      <figure class="pane"><video id="pv-body" class="crop-left" muted playsinline loop preload="auto" aria-label="Body fit skeleton"></video><figcaption>Body</figcaption></figure>
+    </div>
+    <div class="splat-pane" id="splat-pane">
+    <canvas id="splat" aria-label="4D splat viewer: drag to orbit"></canvas>
+    <span class="pane-label">4D splat</span>
+    <p class="hint" id="hint">drag to orbit · scroll to zoom</p>
+    <div class="loader" id="loader" aria-live="polite">
+      <div class="loader-card">
+        <div class="loader-num"><span id="ld-n">0</span><span class="of" id="ld-of"> / 121</span></div>
+        <div class="loader-label" id="ld-label">Frames loaded</div>
+        <div class="loader-bar"><i id="ld-bar"></i></div>
+        <button class="button" id="loadfull" type="button" hidden>Load the full 4D clip (90 MB)</button>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="hero-controls" role="group" aria-label="Playback">
+    <div class="row">
+      <button class="button play" id="play" type="button" aria-pressed="true">Pause</button>
+      <div class="scrub">
+        <div class="loaded" id="loaded"></div>
+        <input id="t" type="range" min="0" max="120" value="0" aria-label="Frame">
+      </div>
+      <span class="counter" id="counter">000 / 120</span>
+    </div>
+    <div class="row toggles">
+      <button class="toggle" id="match" type="button" aria-pressed="false">Match source camera</button>
+      <button class="toggle" id="spin" type="button" aria-pressed="true">Spin</button>
+      <span class="status" id="status">loading 0 / 121</span>
+    </div>
+  </div>
+  <div class="wrap hero-copy">
+    <div class="hero-text">
+      <h1>Our local run of mono-4dgs reproduces the developers’ published result.</h1>
+      <p class="lede">Switch between <b>our run</b> and the <b>developers’ published run</b> with the buttons above the viewer. Same clip, same 121 frames, same default settings, trained on one RTX 3090 at home instead of a rented GPU.</p>
+    </div>
+  </div>
+</section>
+
+<section id="match" class="wrap section" aria-labelledby="match-title">
+  <h2 id="match-title">How closely it matches</h2>
+  <ul class="stats">
+    <li><b>0.999</b><span>median ratio of gaussians per frame, ours to theirs (correlation 0.983 over 121 frames)</span></li>
+    <li><b>&gt;99%</b><span>of our gaussians lie within 3 cm of one of theirs; none further than 6 cm</span></li>
+    <li><b>26.5 / 26.0 dB</b><span>PSNR against the training views, ours / theirs, scored from the same cameras</span></li>
+    <li><b>35.4 dB</b><span>PSNR between the two orbit renders on one camera path (above 30 dB reads as near identical)</span></li>
+  </ul>
+  <div class="scroll">
+  <table class="settings">
+    <caption>The run shown here</caption>
+    <tbody>
+      <tr><th scope="row">Clip</th><td>Pexels 5510095, the whole 8.9 s clip sampled to 121 frames, as in the developers’ demo</td></tr>
+      <tr><th scope="row">Settings</th><td>Pipeline defaults (“preset A”): frame 0 from scratch for 30,000 steps, then each frame warm-started from the last for 2,000 steps, in forward order</td></tr>
+      <tr><th scope="row">Masks</th><td>SAM 3 (the developers’ published run used SAM 2.1; the masks differ slightly at the edges)</td></tr>
+      <tr><th scope="row">Hardware</th><td>One RTX 3090 (24 GB) under WSL2. 48 views took 136 min; the whole run took 5 h 36 min</td></tr>
+      <tr><th scope="row">Result</th><td>About 23,900 gaussians per frame, 92 MB for all 121 frames</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="workflow" class="wrap section" aria-labelledby="workflow-title">
+  <h2 id="workflow-title">The five steps, for the run selected above</h2>
+  <div class="steps" role="tablist" aria-label="Pipeline steps">
+    <button class="step-tab" role="tab" aria-selected="true" aria-controls="step-panel" data-step="0"><span>1</span> Mask</button>
+    <button class="step-tab" role="tab" aria-selected="false" aria-controls="step-panel" data-step="1"><span>2</span> 48 views</button>
+    <button class="step-tab" role="tab" aria-selected="false" aria-controls="step-panel" data-step="2"><span>3</span> Body</button>
+    <button class="step-tab" role="tab" aria-selected="false" aria-controls="step-panel" data-step="3"><span>4</span> Splats</button>
+    <button class="step-tab" role="tab" aria-selected="false" aria-controls="step-panel" data-step="4"><span>5</span> Orbit</button>
+  </div>
+  <div class="step-panel" id="step-panel" role="tabpanel">
+    <div class="step-stage" id="step-stage"></div>
+    <div class="step-copy">
+      <h3 id="step-title"></h3>
+      <p id="step-text"></p>
+    </div>
+  </div>
+</section>
+
+<section id="compare" class="wrap section" aria-labelledby="compare-title">
+  <h2 id="compare-title">Side by side at every step</h2>
+  <p class="intro">Each video plays our run against the developers’ published run, frame for frame. Where the developers’ own render used a different camera path, their splats were re-rendered on ours so the only difference is the splats.</p>
+  <div class="compare">
+    <figure class="cmp half"><video src="compare/sbs_ref.mp4" muted playsinline loop autoplay preload="metadata"></video><figcaption><b>Source clip.</b> Ours left, theirs right: the same 121 frames.</figcaption></figure>
+    <figure class="cmp half"><video src="compare/sbs_step1_mask.mp4" muted playsinline loop autoplay preload="metadata"></video><figcaption><b>Masks.</b> SAM 3 (ours) against SAM 2.1 (theirs): a slightly different edge, same subject.</figcaption></figure>
+    <figure class="cmp wide"><div class="scroll"><video src="compare/sbs_step2_views.mp4" muted playsinline loop autoplay preload="metadata"></video></div><figcaption><b>48 views, first ring of 16.</b> Ours on top, theirs below; each camera sits over its match. Only the background walls differ.</figcaption></figure>
+    <figure class="cmp wide"><div class="scroll"><video src="compare/sbs_step3_body.mp4" muted playsinline loop autoplay preload="metadata"></video></div><figcaption><b>Body fit.</b> Ours on top, theirs below.</figcaption></figure>
+    <figure class="cmp half"><video src="compare/sbs_step4_dots.mp4" muted playsinline loop autoplay preload="metadata"></video><figcaption><b>Gaussians as dots.</b> Theirs was framed by an earlier version of the render script, so the camera sits further back.</figcaption></figure>
+    <figure class="cmp half"><video src="compare/sbs_step5_orbit.mp4" muted playsinline loop autoplay preload="metadata"></video><figcaption><b>Orbit.</b> Ours left; their splats rendered on the same path, right.</figcaption></figure>
+    <figure class="cmp wide"><video src="compare/cam00_ours_dev_gt.mp4" muted playsinline loop autoplay preload="metadata"></video><figcaption><b>One fixed camera.</b> Ours, theirs and the generated training view the splats were fitted to.</figcaption></figure>
+  </div>
+</section>
+
+<section id="issues" class="wrap section" aria-labelledby="issues-title">
+  <h2 id="issues-title">Known issues, shared by both runs</h2>
+  <ul class="feature-grid">
+    <li><b>Ghosted edge at the side</b>A faint, shifted copy of the torso and arm shows from some side angles, mostly in the deep stretch around frames 20–50. It is in the developers’ run too. The generated views disagree on the body’s outline from those angles; we are investigating fixes.</li>
+    <li><b>Back of the top changes</b>The back of the top is invented by the view generator, and it switches from an open to a closed design part way through the clip, in both runs.</li>
+    <li><b>Base colour only</b>Splats render base colour, so shiny clothes lose a little sheen from the side.</li>
+  </ul>
+</section>
+
+<section id="credits" class="wrap section" aria-labelledby="credits-title">
+  <h2 id="credits-title">Credits</h2>
+  <p class="intro">Pipeline: <a class="inline" href="https://github.com/itsmetamike/mono-4dgs">mono-4dgs</a> (MIT, <a class="inline" href="LICENSE-mono-4dgs.txt">licence</a>), whose site template this page adapts; the developers’ published run is theirs. This is an independent reproduction, not their page.</p>
+  <ul class="feature-grid">
+    <li><b><a href="https://github.com/ant-research/4DAnyone">4DAnyone</a></b>ant-research. The 48 synced views and the body fit.</li>
+    <li><b><a href="https://docs.nerf.studio/nerfology/methods/splat.html">Splatfacto</a> + <a href="https://github.com/nerfstudio-project/gsplat">gsplat</a></b>nerfstudio, Apache 2.0. Per-frame training and rasterizing.</li>
+    <li><b><a href="https://github.com/mickmumpitz/ComfyUI-SplatKit">ComfyUI-SplatKit</a></b>mickmumpitz, MIT. Frameset export and the per-frame training loop.</li>
+    <li><b><a href="https://github.com/facebookresearch/sam3">SAM 3</a>, <a href="https://github.com/ZhengPeng7/BiRefNet">BiRefNet</a>, <a href="https://github.com/zju3dv/GVHMR">GVHMR</a> + <a href="https://smpl-x.is.tue.mpg.de/">SMPL-X</a></b>Masks, training mattes and the body model.</li>
+    <li><b><a href="https://github.com/sparkjsdev/spark">Spark</a> + <a href="https://threejs.org/">three.js</a></b>MIT. The web viewer.</li>
+  </ul>
+  <p class="fine"><span id="footage">Footage: <a href="https://www.pexels.com/video/a-woman-stretching-5510095/">Pexels 5510095</a>.</span> Every model keeps its own licence.</p>
+</section>
+</main>
+
+<footer class="wrap">
+  <span class="fine">Independent reproduction · RTX 3090 · December 2026</span>
+  <a href="#top">Back to top ↑</a>
+</footer>
+<script type="module" src="app.js?v=r2"></script>
+</body>
+</html>
